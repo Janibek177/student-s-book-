@@ -30,6 +30,21 @@
         </div>
       </section>
 
+      <section id="playlist-player" class="playlist-player" aria-label="Последовательное прослушивание">
+        <button id="playlist-toggle" class="playlist-toggle" type="button" aria-pressed="false">
+          <span id="playlist-icon" class="playlist-icon" aria-hidden="true">▶</span>
+          <span id="playlist-button-label">Слушать слова</span>
+        </button>
+        <div class="playlist-track">
+          <div class="playlist-track-heading">
+            <strong id="playlist-current">Слово и определение — затем пауза 5 секунд</strong>
+            <span id="playlist-progress-label">0 / 0</span>
+          </div>
+          <progress id="playlist-progress" value="0" max="1" aria-label="Прогресс прослушивания"></progress>
+          <p id="playlist-status" role="status" aria-live="polite">Нажми один раз, чтобы слушать слова по очереди.</p>
+        </div>
+      </section>
+
       <div class="workspace">
         <aside class="word-browser" aria-label="Список слов">
           <div class="browser-heading">

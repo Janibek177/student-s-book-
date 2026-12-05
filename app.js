@@ -1,5 +1,6 @@
 const WORDS_URL = './vocabulary.json';
 const TRANSLATE_URL = 'https://api.mymemory.translated.net/get';
+const PLAYLIST_PAUSE_MS = 5000;
 const WORDS_TO_TRANSLATE = new Map();
 const ANSWERED_CORRECTLY = new Set();
 const STOP_WORDS = new Set([
@@ -10,6 +11,13 @@ const STOP_WORDS = new Set([
 
 const elements = {
   totalCount: document.querySelector('#total-count'),
+  playlistToggle: document.querySelector('#playlist-toggle'),
+  playlistIcon: document.querySelector('#playlist-icon'),
+  playlistButtonLabel: document.querySelector('#playlist-button-label'),
+  playlistCurrent: document.querySelector('#playlist-current'),
+  playlistProgress: document.querySelector('#playlist-progress'),
+  playlistProgressLabel: document.querySelector('#playlist-progress-label'),
+  playlistStatus: document.querySelector('#playlist-status'),
   resultsCount: document.querySelector('#results-count'),
   search: document.querySelector('#search-input'),
   unitFilter: document.querySelector('#unit-filter'),
@@ -40,6 +48,12 @@ let selectedIndex = -1;
 let visibleWords = [];
 let recognition = null;
 let isListening = false;
+let playlistActive = false;
+let playlistIndices = [];
+let playlistPosition = 0;
+let playlistToken = 0;
+let playlistTimer = null;
+let countdownTimer = null;
 
 async function loadWords() {
   try {
@@ -120,7 +134,7 @@ function wordCount(count) {
   return 'слов';
 }
 
-function selectWord(index) {
+function selectWord(index, loadTranslation = true) {
   selectedIndex = index;
   const entry = words[index];
   if (!entry) return;
@@ -131,17 +145,17 @@ function selectWord(index) {
   elements.position.textContent = `${index + 1} / ${words.length}`;
   elements.word.textContent = entry.word;
   elements.definition.textContent = entry.definition;
-  elements.translationUz.textContent = 'Загрузка…';
-  elements.translationRu.textContent = 'Загрузка…';
-  elements.translationUz.classList.add('loading');
-  elements.translationRu.classList.add('loading');
+  elements.translationUz.textContent = loadTranslation ? 'Загрузка…' : '—';
+  elements.translationRu.textContent = loadTranslation ? 'Загрузка…' : '—';
+  elements.translationUz.classList.toggle('loading', loadTranslation);
+  elements.translationRu.classList.toggle('loading', loadTranslation);
   elements.translationError.hidden = true;
   elements.answerInput.value = '';
   elements.answerStatus.textContent = '';
   elements.answerStatus.className = 'answer-status';
   stopRecognition();
   updateWordListSelection();
-  translateWord(entry.word);
+  if (loadTranslation) translateWord(entry.word);
 }
 
 function updateWordListSelection() {
@@ -209,6 +223,100 @@ function speak(text, rate) {
   utterance.lang = 'en-US';
   utterance.rate = rate;
   window.speechSynthesis.speak(utterance);
+}
+
+function updatePlaylistControls() {
+  elements.playlistToggle.setAttribute('aria-pressed', String(playlistActive));
+  elements.playlistIcon.textContent = playlistActive ? '■' : '▶';
+  elements.playlistButtonLabel.textContent = playlistActive ? 'Остановить' : 'Слушать слова';
+}
+
+function stopPlaylist(status = 'Прослушивание остановлено.') {
+  if (playlistTimer !== null) window.clearTimeout(playlistTimer);
+  if (countdownTimer !== null) window.clearInterval(countdownTimer);
+  playlistTimer = null;
+  countdownTimer = null;
+  playlistActive = false;
+  playlistToken += 1;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  updatePlaylistControls();
+  elements.playlistStatus.textContent = status;
+}
+
+function speakPlaylistPart(text, token, onEnd) {
+  if (!playlistActive || token !== playlistToken) return;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'en-US';
+  utterance.rate = 0.9;
+  utterance.onend = onEnd;
+  utterance.onerror = (event) => {
+    if (!playlistActive || token !== playlistToken) return;
+    stopPlaylist(`Не удалось озвучить текст (${event.error}). Попробуй ещё раз.`);
+  };
+  window.speechSynthesis.speak(utterance);
+}
+
+function playPlaylistEntry(token) {
+  if (!playlistActive || token !== playlistToken) return;
+  if (playlistPosition >= playlistIndices.length) {
+    stopPlaylist('Все слова прослушаны. Нажми кнопку, чтобы начать сначала.');
+    elements.playlistCurrent.textContent = 'Список завершён';
+    elements.playlistProgress.value = elements.playlistProgress.max;
+    elements.playlistProgressLabel.textContent = `${playlistIndices.length} / ${playlistIndices.length}`;
+    return;
+  }
+
+  const index = playlistIndices[playlistPosition];
+  const entry = words[index];
+  selectWord(index, false);
+  elements.playlistProgress.max = playlistIndices.length;
+  elements.playlistProgress.value = playlistPosition;
+  elements.playlistProgressLabel.textContent = `${playlistPosition + 1} / ${playlistIndices.length}`;
+  elements.playlistCurrent.textContent = entry.word;
+  elements.playlistStatus.textContent = `Слушай слово ${playlistPosition + 1} из ${playlistIndices.length}.`;
+
+  speakPlaylistPart(entry.word, token, () => {
+    if (!playlistActive || token !== playlistToken) return;
+    elements.playlistStatus.textContent = 'Теперь слушай определение.';
+    speakPlaylistPart(entry.definition, token, () => {
+      if (!playlistActive || token !== playlistToken) return;
+      let secondsLeft = PLAYLIST_PAUSE_MS / 1000;
+      elements.playlistStatus.textContent = `Пауза — следующее слово через ${secondsLeft} секунд.`;
+      countdownTimer = window.setInterval(() => {
+        secondsLeft -= 1;
+        if (secondsLeft > 0) {
+          elements.playlistStatus.textContent = `Пауза — следующее слово через ${secondsLeft} секунд.`;
+        }
+      }, 1000);
+      playlistTimer = window.setTimeout(() => {
+        if (countdownTimer !== null) window.clearInterval(countdownTimer);
+        countdownTimer = null;
+        playlistTimer = null;
+        playlistPosition += 1;
+        playPlaylistEntry(token);
+      }, PLAYLIST_PAUSE_MS);
+    });
+  });
+}
+
+function startPlaylist() {
+  if (!('speechSynthesis' in window)) {
+    elements.playlistStatus.textContent = 'Озвучка не поддерживается этим браузером.';
+    return;
+  }
+  if (!visibleWords.length) {
+    elements.playlistStatus.textContent = 'Нет слов для прослушивания. Измени поиск или раздел.';
+    return;
+  }
+
+  stopPlaylist('');
+  playlistIndices = visibleWords.map(({ index }) => index);
+  const selectedPosition = playlistIndices.indexOf(selectedIndex);
+  playlistPosition = selectedPosition >= 0 ? selectedPosition : 0;
+  playlistActive = true;
+  const token = playlistToken;
+  updatePlaylistControls();
+  playPlaylistEntry(token);
 }
 
 function togglePractice() {
@@ -293,14 +401,36 @@ function stopRecognition() {
   elements.recordAnswer.innerHTML = '<span aria-hidden="true">●</span> Ответить голосом';
 }
 
-elements.search.addEventListener('input', updateWordList);
-elements.unitFilter.addEventListener('change', updateWordList);
+elements.search.addEventListener('input', () => {
+  if (playlistActive) stopPlaylist('Поиск изменён — прослушивание остановлено.');
+  updateWordList();
+});
+elements.unitFilter.addEventListener('change', () => {
+  if (playlistActive) stopPlaylist('Раздел изменён — прослушивание остановлено.');
+  updateWordList();
+});
 elements.wordList.addEventListener('click', (event) => {
   const button = event.target.closest('.word-option');
-  if (button) selectWord(Number(button.dataset.index));
+  if (button) {
+    if (playlistActive) stopPlaylist('Выбрано другое слово — прослушивание остановлено.');
+    selectWord(Number(button.dataset.index));
+  }
 });
-elements.speakWord.addEventListener('click', () => speak(words[selectedIndex]?.word ?? '', 0.88));
-elements.speakDefinition.addEventListener('click', () => speak(words[selectedIndex]?.definition ?? '', 0.9));
+elements.speakWord.addEventListener('click', () => {
+  if (playlistActive) stopPlaylist();
+  speak(words[selectedIndex]?.word ?? '', 0.88);
+});
+elements.speakDefinition.addEventListener('click', () => {
+  if (playlistActive) stopPlaylist();
+  speak(words[selectedIndex]?.definition ?? '', 0.9);
+});
+elements.playlistToggle.addEventListener('click', () => {
+  if (playlistActive) {
+    stopPlaylist();
+    return;
+  }
+  startPlaylist();
+});
 elements.practiceButton.addEventListener('click', togglePractice);
 elements.recordAnswer.addEventListener('click', () => {
   if (isListening) {
@@ -309,7 +439,10 @@ elements.recordAnswer.addEventListener('click', () => {
   }
   startVoiceAnswer();
 });
-elements.listenExample.addEventListener('click', () => speak(words[selectedIndex]?.definition ?? '', 0.9));
+elements.listenExample.addEventListener('click', () => {
+  if (playlistActive) stopPlaylist();
+  speak(words[selectedIndex]?.definition ?? '', 0.9);
+});
 elements.answerForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const answer = elements.answerInput.value.trim();
