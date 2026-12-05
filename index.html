@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f5f0">
+    <title>WordSpring — английские слова</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="WordSpring — на главную">
+        <span class="brand-mark" aria-hidden="true">w.</span>
+        <span>wordspring</span>
+      </a>
+      <div class="topbar-note"><span class="status-dot"></span> Словарь Pre-Advanced</div>
+    </header>
+
+    <main class="page-shell">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">ТВОЙ СЛОВАРЬ АНГЛИЙСКОГО</p>
+          <h1>Слова, которые <span>запоминаются.</span></h1>
+          <p class="intro-copy">Смотри перевод, слушай произношение и тренируй определения голосом.</p>
+        </div>
+        <div class="intro-stat" aria-live="polite">
+          <strong id="total-count">—</strong>
+          <span>слов в словаре</span>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <aside class="word-browser" aria-label="Список слов">
+          <div class="browser-heading">
+            <div>
+              <h2>Словарь</h2>
+              <span id="results-count" class="muted">Загрузка слов…</span>
+            </div>
+            <button id="practice-button" class="practice-button" type="button">
+              <span aria-hidden="true">✦</span> Тренировка
+            </button>
+          </div>
+
+          <label class="search-box">
+            <span class="search-icon" aria-hidden="true"></span>
+            <span class="sr-only">Поиск слова</span>
+            <input id="search-input" type="search" placeholder="Найти слово…" autocomplete="off">
+            <kbd>/</kbd>
+          </label>
+
+          <label class="filter-label" for="unit-filter">Раздел</label>
+          <select id="unit-filter" aria-label="Фильтр по разделу">
+            <option value="all">Все разделы</option>
+          </select>
+
+          <div id="word-list" class="word-list" role="listbox" aria-label="Слова"></div>
+        </aside>
+
+        <section class="lesson-panel" aria-live="polite">
+          <div id="empty-state" class="empty-state">
+            <div class="empty-illustration" aria-hidden="true">
+              <span class="spark spark-one">✳</span>
+              <span class="book-shape">A<span>あ</span></span>
+              <span class="spark spark-two">✦</span>
+            </div>
+            <p class="eyebrow">НАЧНИ С ЛЮБОГО СЛОВА</p>
+            <h2>Выбери слово<br>из списка слева</h2>
+            <p>Здесь появятся краткое определение, переводы и озвучка.</p>
+          </div>
+
+          <article id="word-detail" class="word-detail" hidden>
+            <div class="detail-topline">
+              <span id="detail-unit" class="unit-chip"></span>
+              <span id="word-position" class="word-position"></span>
+            </div>
+            <div class="word-title-row">
+              <div>
+                <p class="eyebrow">АНГЛИЙСКОЕ СЛОВО</p>
+                <h2 id="detail-word"></h2>
+              </div>
+              <button id="speak-word" class="icon-button word-audio" type="button" aria-label="Произнести слово" title="Произнести слово">
+                <span aria-hidden="true">♪</span>
+              </button>
+            </div>
+
+            <div class="definition-card">
+              <div class="section-label"><span class="label-dot"></span> КОРОТКОЕ ОПРЕДЕЛЕНИЕ</div>
+              <p id="detail-definition"></p>
+              <button id="speak-definition" class="listen-button" type="button">
+                <span class="play-icon" aria-hidden="true">▶</span>
+                <span>Слушать определение</span>
+                <span class="listen-language">EN</span>
+              </button>
+            </div>
+
+            <div class="translations">
+              <div class="translation-heading">
+                <div>
+                  <p class="eyebrow">ПЕРЕВОД СЛОВА</p>
+                  <h3>На твоём языке</h3>
+                </div>
+                <span class="translation-source">автоперевод</span>
+              </div>
+              <div class="translation-grid">
+                <div class="translation-card">
+                  <span class="language-tag uz-tag">UZ <span>Узбекский</span></span>
+                  <p id="translation-uz" class="translation-value" aria-live="polite">Загрузка…</p>
+                </div>
+                <div class="translation-card">
+                  <span class="language-tag ru-tag">RU <span>Русский</span></span>
+                  <p id="translation-ru" class="translation-value" aria-live="polite">Загрузка…</p>
+                </div>
+              </div>
+              <p id="translation-error" class="translation-error" hidden></p>
+            </div>
+
+            <section id="practice-panel" class="practice-panel" hidden aria-label="Голосовая тренировка">
+              <div class="practice-heading">
+                <div>
+                  <p class="eyebrow">ПРОВЕРЬ СЕБЯ</p>
+                  <h3>Скажи определение</h3>
+                </div>
+                <span id="score-badge" class="score-badge">0 верно</span>
+              </div>
+              <p class="practice-prompt">Произнеси по-английски короткое определение этого слова. Можно сначала послушать образец.</p>
+              <div class="practice-actions">
+                <button id="record-answer" class="record-button" type="button">
+                  <span aria-hidden="true">●</span> Ответить голосом
+                </button>
+                <button id="listen-example" class="example-button" type="button">Слушать образец</button>
+              </div>
+              <form id="answer-form" class="answer-form">
+                <label for="spoken-answer">Или напиши ответ</label>
+                <div class="answer-input-row">
+                  <input id="spoken-answer" type="text" placeholder="Определение на английском…" autocomplete="off">
+                  <button type="submit">Проверить</button>
+                </div>
+              </form>
+              <p id="answer-status" class="answer-status" role="status" aria-live="polite"></p>
+              <p class="grading-note">Проверка сравнивает слова в ответе с определением из словаря.</p>
+            </section>
+          </article>
+        </section>
+      </div>
+      <footer>Переводы загружаются онлайн. Озвучка и голосовой ответ доступны в поддерживаемых браузерах.</footer>
+    </main>
+  </body>
+</html>
